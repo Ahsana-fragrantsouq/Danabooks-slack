@@ -14,9 +14,13 @@ DANABOOKS_IDENTIFIER = os.getenv("DANABOOKS_IDENTIFIER")
 
 @app.route("/slack/checkstock", methods=["POST"])
 def check_stock():
+    print("🔔 Slack /checkstock command received")
+
     item_name = request.form.get("text")
+    print("📝 Item received from Slack:", item_name)
 
     if not item_name:
+        print("⚠️ No item name provided")
         return "❌ Usage: /checkstock <item name>"
 
     headers = {
@@ -28,10 +32,13 @@ def check_stock():
         "name": item_name
     }
 
-    print("TOKEN:", DANABOOKS_TOKEN)
-    print("IDENTIFIER:", DANABOOKS_IDENTIFIER)
-    print("HEADERS:", headers)
-    print("PARAMS:", params)
+    # 🔍 DEBUG LOGS
+    print("🔐 DANABOOKS TOKEN:", DANABOOKS_TOKEN)
+    print("🆔 IDENTIFIER:", DANABOOKS_IDENTIFIER)
+    print("📤 REQUEST HEADERS:", headers)
+    print("📤 REQUEST PARAMS:", params)
+    print("🌐 Calling Danabooks API...")
+
     try:
         response = requests.get(
             DANABOOKS_URL,
@@ -39,22 +46,33 @@ def check_stock():
             params=params,
             timeout=15
         )
+
+        print("📥 Danabooks status code:", response.status_code)
+        print("📥 Danabooks raw response:", response.text)
+
         response.raise_for_status()
         data = response.json()
+
     except Exception as e:
+        print("❌ API ERROR:", str(e))
         return f"❌ API error: {str(e)}"
 
     if not data.get("success"):
+        print("⚠️ API returned success = false")
         return f"❌ No data found for *{item_name}*"
 
+    print("✅ Stock data received successfully")
     return format_slack_response(data)
 
 
 def format_slack_response(data):
+    print("🧾 Formatting Slack response")
+
     exact = data.get("exact_match")
     matches = data.get("matches", [])
 
     if not matches:
+        print("⚠️ No matches found")
         return "❌ No matching items found."
 
     msg = f"*Stock check result*\n"
@@ -66,6 +84,7 @@ def format_slack_response(data):
     msg += "-" * 45 + "\n"
 
     for m in matches:
+        print("📦 Match found:", m)
         msg += (
             f"{m['id']:<5} | "
             f"{m['name'][:28]:28} | "
@@ -74,8 +93,10 @@ def format_slack_response(data):
 
     msg += "```"
 
+    print("📨 Sending response back to Slack")
     return msg
 
 
 if __name__ == "__main__":
+    print("🚀 Flask app starting...")
     app.run()
